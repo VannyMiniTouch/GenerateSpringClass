@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dynamic Converter</title>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <style>
+        .textbox {
+            width: 400px;
+            height: 150px;
+        }
+    </style>
+</head>
+
+<body>
+
+<h2>Data Input</h2>
+<textarea id="inputData" class="textbox" placeholder="Enter field definitions (one per line)"></textarea><br>
+<button id="generate">Generate Output</button>
+
+<h2>Type Selection</h2>
+<div id="typeSelection"></div>
+
+<h2>Output</h2>
+<pre id="output"></pre>
+
+<!--=====================-->
+<h2>Text to Copy</h2>
+<pre id="output">This is the text inside the pre tag that will be copied!</pre>
+<button id="copyButton">Copy to Clipboard</button>
+
+
+
+
+<script>
+    $(document).ready(function () {
+
+
+        $('#copyButton').click(function () {
+            // Get the text from the <pre> element
+            const textToCopy = $('#output').text();
+
+            // Copy the text to the clipboard
+            navigator.clipboard.writeText(textToCopy).then(() => {
+                alert('Text copied to clipboard!');
+            }).catch(err => {
+                alert('Failed to copy text: ' + err);
+            });
+        });
+
+
+// ====================================
+
+
+        $('#generate').click(function () {
+            const lines = $('#inputData').val().trim().split('\n');
+            let typeSelectionHtml = '';
+            let output = '';
+
+            lines.forEach(line => {
+                const parts = line.split(/\s+/); // Split by whitespace
+                const columnName = parts[0];
+                const type = parts[1];
+
+                if (!columnName || !type) {
+                    output += `// Invalid format for line: "${line}"\n`;
+                    return;
+                }
+
+                // Determine default Java type based on SQL type
+                let defaultType = 'String'; // Default type
+                if (type.toUpperCase().startsWith('VARCHAR') || type.toUpperCase().startsWith('NVARCHAR')) {
+                    defaultType = 'String';
+                } else if (type.toUpperCase().startsWith('NUMBER')) {
+                    defaultType = 'Long'; // Assuming large numbers
+                } else if (type.toUpperCase().startsWith('TIMESTAMP')) {
+                    defaultType = 'Timestamp';
+                }
+
+                // Add dropdown with the default selected value
+                typeSelectionHtml += `
+                <div>
+                    <span>${columnName} (${type}): </span>
+                    <select class="java-type-select">
+                        <option value="Integer" ${defaultType === 'Integer' ? 'selected' : ''}>Integer</option>
+                        <option value="Long" ${defaultType === 'Long' ? 'selected' : ''}>Long</option>
+                        <option value="Double" ${defaultType === 'Double' ? 'selected' : ''}>Double</option>
+                        <option value="String" ${defaultType === 'String' ? 'selected' : ''}>String</option>
+                        <option value="Timestamp" ${defaultType === 'Timestamp' ? 'selected' : ''}>Timestamp</option>
+                    </select>
+                </div>
+            `;
+            });
+
+            $('#typeSelection').html(typeSelectionHtml);
+
+            // Automatically generate the Java output
+            generateJavaOutput(lines);
+
+            // Create output on button click
+            $('#typeSelection').append('<button id="generateOutput">Generate Java Output</button>');
+
+            $('#generateOutput').off('click').on('click', function () {
+                generateJavaOutput(lines);
+            });
+        });
+
+        // Function to generate Java output
+        function generateJavaOutput(lines) {
+            let output = ''; // Clear previous output
+            $('#output').text(''); // Clear the output area
+
+            $('.java-type-select').each(function (index) {
+                const selectedType = $(this).val();
+                const columnName = lines[index].split(/\s+/)[0];
+
+                // Generate the output line
+                const propertyName = toCamelCase(columnName);
+                output += `    @Column(name = "${columnName.toUpperCase()}")
+    private ${selectedType} ${propertyName};\n\n`;
+            });
+
+            // Display new output
+            $('#output').text(output);
+        }
+
+        // Function to convert to camelCase
+        const toCamelCase = (str) => {
+            return str
+                .toLowerCase()
+                .replace(/_./g, match => match.charAt(1).toUpperCase());
+        };
+    });
+
+    // function copyPreContent() {
+    //     // get the pre element containing the text to be copied
+    //     var preElement = this.nextSibling;
+    //
+    //     // get the text to be copied
+    //     var text = preElement.textContent;
+    //
+    //     // copy the text to the clipboard using the clipboard API
+    //     navigator.clipboard.writeText(text).then(function() {
+    //         // display a message indicating that the text was copied successfully
+    //         alert('Text copied to clipboard');
+    //     }, function(err) {
+    //         // display an error message if there was a problem copying the text
+    //         console.error('There was an error copying the text: ', err);
+    //     });
+    // }
+</script>
+</body>
+
+</html>
